@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Answer Checker — Exam Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo-block">
+        <div class="logo-icon">⬡</div>
+        <div>
+          <div class="logo-title">EduCheck AI</div>
+          <div class="logo-sub">Intelligent Examination System</div>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="badge-dept">Department of Computer Science</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+
+    {# ── HOME / MODE SELECTION ── #}
+    {% if mode == None %}
+    <div class="page-enter">
+      <div class="hero-section">
+        <p class="hero-eyebrow">Assessment Portal · {{ year }}</p>
+        <h1 class="hero-title">AI-Powered Answer<br>Evaluation System</h1>
+        <p class="hero-sub">Answer {{ total }} questions across core Computer Science domains.<br>Receive instant AI-powered feedback and performance analytics.</p>
+      </div>
+
+      <div class="info-row">
+        <div class="info-card">
+          <div class="info-icon">📋</div>
+          <div class="info-label">Questions</div>
+          <div class="info-value">{{ total }}</div>
+        </div>
+        <div class="info-card">
+          <div class="info-icon">⭐</div>
+          <div class="info-label">Total Marks</div>
+          <div class="info-value">{{ total * 5 }}</div>
+        </div>
+        <div class="info-card">
+          <div class="info-icon">🧠</div>
+          <div class="info-label">AI Scoring</div>
+          <div class="info-value">Live</div>
+        </div>
+      </div>
+
+      <h3 class="section-label">Select Examination Mode</h3>
+      <div class="mode-grid">
+        <form method="post" action="/start">
+          <button class="mode-card" name="mode" value="practice" type="submit">
+            <div class="mode-icon">📖</div>
+            <div class="mode-name">Practice Mode</div>
+            <div class="mode-desc">No time limit. Focus on learning and understanding concepts at your own pace.</div>
+            <div class="mode-tag">Recommended for revision</div>
+          </button>
+        </form>
+        <form method="post" action="/start">
+          <button class="mode-card" name="mode" value="timed" type="submit">
+            <div class="mode-icon">⏱️</div>
+            <div class="mode-name">Timed Mode</div>
+            <div class="mode-desc">90 seconds per question. Simulate real exam conditions and time pressure.</div>
+            <div class="mode-tag">90s per question</div>
+          </button>
+        </form>
+        <form method="post" action="/start">
+          <button class="mode-card featured" name="mode" value="custom" type="submit">
+            <div class="mode-icon">⚙️</div>
+            <div class="mode-name">Custom Mode</div>
+            <div class="mode-desc">Set your own time limit. Ideal for targeted practice with specific difficulty.</div>
+            <div class="mode-tag">Flexible timing</div>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    {# ── CUSTOM TIME ── #}
+    {% elif mode == "custom_time" %}
+    <div class="page-enter centered-page">
+      <div class="form-card">
+        <div class="form-icon">⚙️</div>
+        <h2>Custom Time Limit</h2>
+        <p>Set the number of seconds allowed per question.</p>
+        <form method="post" action="/custom_time" class="inline-form">
+          <input type="number" name="limit" min="10" max="300" placeholder="e.g. 120" required>
+          <button type="submit" class="btn-primary">Start Exam →</button>
+        </form>
+        <p class="form-note">Minimum 10 seconds · Maximum 300 seconds</p>
+      </div>
+    </div>
+
+    {# ── QUESTION ── #}
+    {% elif show_question %}
+    <div class="page-enter">
+      <div class="progress-bar-wrap">
+        <div class="progress-meta">
+          <span>Question {{ qid }} of {{ total }}</span>
+          <span>{{ ((qid - 1) / total * 100) | int }}% Complete</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width: {{ ((qid - 1) / total * 100) | int }}%"></div>
+        </div>
+        <div class="q-dots">
+          {% for i in range(1, total + 1) %}
+            <div class="q-dot {% if i < qid %}done{% elif i == qid %}active{% endif %}"></div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="question-card">
+        <div class="q-meta-row">
+          <span class="q-category">{{ category }}</span>
+          <span class="q-difficulty diff-{{ difficulty | lower }}">{{ difficulty }}</span>
+          {% if time_limit %}
+          <div class="timer-wrap" id="timerWrap">
+            <div class="timer-ring">
+              <svg viewBox="0 0 36 36">
+                <circle class="ring-bg" cx="18" cy="18" r="15.9"/>
+                <circle class="ring-fill" id="ringFill" cx="18" cy="18" r="15.9"
+                  stroke-dasharray="100 100"
+                  stroke-dashoffset="0"/>
+              </svg>
+              <span class="timer-text" id="timerText">{{ time_limit }}</span>
+            </div>
+            <span class="timer-label">sec</span>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="q-number-badge">Q{{ qid }}</div>
+        <h2 class="q-text">{{ question }}</h2>
+
+        {% if hint %}
+        <details class="hint-box">
+          <summary>💡 View Hint</summary>
+          <p>{{ hint }}</p>
+        </details>
+        {% endif %}
+
+        <form method="post" id="answerForm">
+          <textarea name="answer" id="answerBox" placeholder="Write your answer here in detail..." required></textarea>
+          <div class="textarea-footer">
+            <span class="word-count" id="wordCount">0 words</span>
+            <button type="submit" class="btn-primary">Submit Answer →</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    {% if time_limit %}
+    <script>
+      const timeLimit = parseInt("{{ time_limit }}", 10);
+      let t = timeLimit;
+      const ringFill = document.getElementById("ringFill");
+      const timerText = document.getElementById("timerText");
+      const timerWrap = document.getElementById("timerWrap");
+
+      const timer = setInterval(() => {
+        t--;
+        const pct = (t / timeLimit) * 100;
+        ringFill.setAttribute("stroke-dasharray", pct + " 100");
+        timerText.textContent = t;
+        if (t <= 10) timerWrap.classList.add("urgent");
+        if (t <= 0) {
+          clearInterval(timer);
+          document.getElementById("answerForm").submit();
+        }
+      }, 1000);
+
+      const answerBox = document.getElementById("answerBox");
+      const wordCount = document.getElementById("wordCount");
+      answerBox.addEventListener("input", () => {
+        const words = answerBox.value.trim().split(/\s+/).filter(w => w).length;
+        wordCount.textContent = words + " word" + (words !== 1 ? "s" : "");
+      });
+    </script>
+    {% else %}
+    <script>
+      const answerBox = document.getElementById("answerBox");
+      const wordCount = document.getElementById("wordCount");
+      answerBox.addEventListener("input", () => {
+        const words = answerBox.value.trim().split(/\s+/).filter(w => w).length;
+        wordCount.textContent = words + " word" + (words !== 1 ? "s" : "");
+      });
+    </script>
+    {% endif %}
+
+    {# ── RESULT ── #}
+    {% elif result %}
+    <div class="page-enter">
+      <div class="progress-bar-wrap">
+        <div class="progress-meta">
+          <span>Question {{ qid }} of {{ total }} — Answered</span>
+          <span>{{ (qid / total * 100) | int }}% Complete</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width: {{ (qid / total * 100) | int }}%"></div>
+        </div>
+      </div>
+
+      <div class="result-card result-{{ result.feedback_level }}">
+        <div class="result-header">
+          <div>
+            <div class="result-category">{{ result.category }}</div>
+            <h3>{{ result.question }}</h3>
+          </div>
+          <div class="score-badge">
+            <div class="score-num">{{ result.score }}</div>
+            <div class="score-denom">/ {{ result.max_marks }}</div>
+          </div>
+        </div>
+
+        <div class="result-feedback-row">
+          <div class="feedback-icon">
+            {% if result.feedback_level == 'excellent' %}🏆
+            {% elif result.feedback_level == 'good' %}👍
+            {% elif result.feedback_level == 'average' %}📊
+            {% else %}📝{% endif %}
+          </div>
+          <div class="feedback-text">{{ result.feedback }}</div>
+        </div>
+
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">Keywords Matched</div>
+            <div class="metric-bar-wrap">
+              <div class="metric-bar">
+                <div class="metric-fill" style="width: {{ result.keyword_pct }}%"></div>
+              </div>
+              <span class="metric-val">{{ result.matched_keywords | length }}/{{ result.total_keywords }}</span>
+            </div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Content Similarity</div>
+            <div class="metric-bar-wrap">
+              <div class="metric-bar">
+                <div class="metric-fill sim-fill" style="width: {{ result.similarity }}%"></div>
+              </div>
+              <span class="metric-val">{{ result.similarity }}%</span>
+            </div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Combined Score</div>
+            <div class="metric-bar-wrap">
+              <div class="metric-bar">
+                <div class="metric-fill combined-fill" style="width: {{ result.combined_score }}%"></div>
+              </div>
+              <span class="metric-val">{{ result.combined_score }}%</span>
+            </div>
+          </div>
+        </div>
+
+        {% if result.matched_keywords %}
+        <div class="keyword-section">
+          <div class="kw-group">
+            <span class="kw-heading matched">✓ Matched Keywords</span>
+            <div class="kw-tags">
+              {% for kw in result.matched_keywords %}
+              <span class="kw-tag matched">{{ kw }}</span>
+              {% endfor %}
+            </div>
+          </div>
+          {% if result.missed_keywords %}
+          <div class="kw-group">
+            <span class="kw-heading missed">✗ Missed Keywords</span>
+            <div class="kw-tags">
+              {% for kw in result.missed_keywords %}
+              <span class="kw-tag missed">{{ kw }}</span>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <details class="ref-answer-box">
+          <summary>📖 View Reference Answer</summary>
+          <p>{{ result.reference_answer }}</p>
+        </details>
+      </div>
+
+      <form method="post" action="/next">
+        <button type="submit" class="btn-primary btn-next">
+          {% if qid == total %}View Final Results 🏁{% else %}Next Question →{% endif %}
+        </button>
+      </form>
+    </div>
+
+    {# ── FINAL RESULTS ── #}
+    {% elif final %}
+    <div class="page-enter">
+      <div class="final-hero">
+        <div class="final-grade-ring">
+          <div class="final-grade">{{ grade }}</div>
+          <div class="final-grade-desc">{{ grade_desc }}</div>
+        </div>
+        <div class="final-stats">
+          <h2>Examination Complete</h2>
+          <div class="stat-row">
+            <div class="stat-item">
+              <div class="stat-val">{{ total_score }}</div>
+              <div class="stat-label">Total Score</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-val">{{ total_max }}</div>
+              <div class="stat-label">Max Marks</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-val">{{ percentage }}%</div>
+              <div class="stat-label">Percentage</div>
+            </div>
+          </div>
+          <div class="overall-bar-wrap">
+            <div class="overall-bar">
+              <div class="overall-fill" style="width: {{ percentage }}%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {% if cat_scores %}
+      <h3 class="section-label">Category Breakdown</h3>
+      <div class="cat-grid">
+        {% for cat, data in cat_scores.items() %}
+        {% set cat_pct = (data.score / data.max * 100) | round(1) %}
+        <div class="cat-card">
+          <div class="cat-name">{{ cat }}</div>
+          <div class="cat-bar-wrap">
+            <div class="cat-bar">
+              <div class="cat-fill" style="width: {{ cat_pct }}%"></div>
+            </div>
+            <span class="cat-score">{{ data.score }}/{{ data.max }}</span>
+          </div>
+          <div class="cat-pct">{{ cat_pct }}%</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <h3 class="section-label">Question-wise Summary</h3>
+      <div class="summary-table">
+        <div class="summary-header">
+          <span>Question</span>
+          <span>Category</span>
+          <span>Score</span>
+          <span>Feedback</span>
+        </div>
+        {% for r in results %}
+        <div class="summary-row result-row-{{ r.feedback_level }}">
+          <span class="s-q">Q{{ loop.index }}: {{ r.question[:50] }}{% if r.question|length > 50 %}…{% endif %}</span>
+          <span class="s-cat">{{ r.category }}</span>
+          <span class="s-score">{{ r.score }}/{{ r.max_marks }}</span>
+          <span class="s-fb">{{ r.feedback }}</span>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="final-actions">
+        <a href="/" class="btn-primary">Restart Exam ↺</a>
+      </div>
+    </div>
+    {% endif %}
+
+  </main>
+
+  <footer class="site-footer">
+    <span>© {{ year }} EduCheck AI · Department of Computer Science</span>
+    <span>Powered by NLP-based Answer Evaluation</span>
+  </footer>
+
+</body>
+</html>
